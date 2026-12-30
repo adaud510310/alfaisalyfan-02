@@ -35,16 +35,53 @@ export async function getWalletVouchers(userId) {
   return data;
 }
 
-export async function getLoyaltyPoints(userId) {
+export const CURRENT_SEASON = '2026/2027';
+
+// برنامج ولاء العنابي: مكافآت حسب عدد مباريات الفيصلي على أرضه التي حضرها العضو.
+export const LOYALTY_MILESTONES = [
+  { matches: 5, tickets: 1 },
+  { matches: 10, tickets: 2 },
+  { matches: 15, tickets: 5 },
+];
+
+export async function getLoyaltyStatus(userId) {
   requireSupabase();
 
-  const { data, error } = await supabase
-    .from('loyalty_ledger')
-    .select('points')
-    .eq('user_id', userId);
+  const [attendanceResult, rewardsResult] = await Promise.all([
+    supabase
+      .from('match_attendance')
+      .select('recorded_at, matches!inner(id, opponent, competition, match_date, season)')
+      .eq('user_id', userId)
+      .eq('matches.season', CURRENT_SEASON),
+    supabase
+      .from('loyalty_rewards')
+      .select('matches_required, free_tickets, status')
+      .eq('user_id', userId)
+      .eq('season', CURRENT_SEASON),
+  ]);
 
-  if (error) throw error;
-  return (data ?? []).reduce((total, entry) => total + entry.points, 0);
+  if (attendanceResult.error) throw attendanceResult.error;
+  if (rewardsResult.error) throw rewardsResult.error;
+
+  const attended = (attendanceResult.data ?? [])
+    .map((row) => row.matches)
+    .sort((a, b) => String(b.match_date).localeCompare(String(a.match_date)));
+  return { attended, rewards: rewardsResult.data ?? [] };
+}
+
+// صيغ العدد بالعربية: مباراة واحدة، مباراتان، 3-10 مباريات، 11+ مباراة.
+export function matchesLabel(count) {
+  if (count === 1) return 'مباراة واحدة';
+  if (count === 2) return 'مباراتان';
+  if (count >= 3 && count <= 10) return `${count} مباريات`;
+  return `${count} مباراة`;
+}
+
+export function ticketsLabel(count) {
+  if (count === 1) return 'تذكرة مجانية';
+  if (count === 2) return 'تذكرتان مجانيتان';
+  if (count >= 3 && count <= 10) return `${count} تذاكر مجانية`;
+  return `${count} تذكرة مجانية`;
 }
 
 // روابط منتجات الباقات في متجر زد (قراءة عامة).

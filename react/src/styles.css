@@ -123,3 +123,43 @@
 .activate-card .primary-button{justify-content:center}
 .activate-card .auth-status{margin:0}
 .activate-note{color:var(--muted);line-height:1.8}
+.tier-card{display:flex;flex-direction:column}
+.tier-card>button{margin-top:auto}
+.tier-highlights{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:10px}
+.tier-highlights li{position:relative;padding-inline-start:22px;line-height:1.7;font-size:14px}
+.tier-highlights li::before{content:'✓';position:absolute;inset-inline-start:0;color:var(--gold);font-weight:700}
+.tier-details{margin:0 0 22px;font-size:13px}
+.tier-details summary{cursor:pointer;color:var(--burgundy);font-weight:700;list-style:none}
+.tier-details summary::-webkit-details-marker{display:none}
+.tier-details summary::after{content:' ▾'}
+.tier-details[open] summary::after{content:' ▴'}
+.tier-details ul{margin:12px 0 0;padding-inline-start:18px;display:grid;gap:7px;line-height:1.7;color:var(--muted)}
+.tier-card.featured .tier-details summary{color:#f7d77a}
+.tier-card.featured .tier-details ul{color:#f1dce1}
+.tier-modal-benefits{max-height:240px;overflow:auto;margin:0 0 22px;padding-inline-start:20px;display:grid;gap:8px;line-height:1.7;font-size:13.5px;color:var(--ink)}
+.loyalty-progress{background:var(--burgundy);color:#fff;padding:30px;margin-bottom:18px}
+.loyalty-count{display:flex;align-items:baseline;gap:12px}
+.loyalty-count strong{font:700 56px/1 'Readex Pro';color:#f7d77a}
+.loyalty-count span{color:#f1dce1}
+.loyalty-bar{position:relative;height:10px;margin:34px 0 30px;background:#ffffff26;border-radius:999px}
+.loyalty-bar>span{position:absolute;inset-block:0;inset-inline-start:0;background:#f7d77a;border-radius:999px;transition:width .4s ease}
+.loyalty-bar i{position:absolute;top:50%;transform:translate(50%,-50%);width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:var(--burgundy);border:2px solid #ffffff66;font:700 12px 'Readex Pro';font-style:normal}
+.loyalty-bar i.reached{background:#f7d77a;border-color:#f7d77a;color:var(--burgundy)}
+.loyalty-progress p{margin:0;color:#f1dce1}
+.loyalty-progress p b{color:#fff}
+.loyalty-milestones{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.loyalty-milestone{padding:22px;background:#fff;border:1px solid var(--line)}
+.loyalty-milestone span{color:var(--muted);font-size:13px}
+.loyalty-milestone h3{font:600 20px 'Readex Pro';margin:8px 0}
+.loyalty-milestone small{color:var(--muted)}
+.loyalty-milestone.earned{border-color:var(--gold);box-shadow:inset 0 3px 0 var(--gold)}
+.loyalty-milestone.earned small{color:var(--gold);font-weight:700}
+.loyalty-milestone.issued{background:#e5f1eb;border-color:#b9d9c8}
+.loyalty-milestone.issued small{color:#276b55;font-weight:700}
+.loyalty-milestone.locked{opacity:.75}
+.loyalty-note{color:var(--muted);font-size:13px;margin:12px 0 30px}
+.loyalty-history h2{font:500 22px 'Readex Pro'}
+.loyalty-history ul{list-style:none;padding:0;margin:0;display:grid;gap:1px;background:var(--line);border:1px solid var(--line)}
+.loyalty-history li{display:grid;grid-template-columns:1.4fr 1fr auto;gap:12px;align-items:center;padding:14px 18px;background:#fff}
+.loyalty-history li span,.loyalty-history li small{color:var(--muted);font-size:13px}
+@media(max-width:700px){.loyalty-milestones{grid-template-columns:1fr}.loyalty-history li{grid-template-columns:1fr}.loyalty-progress{padding:24px 18px}}
