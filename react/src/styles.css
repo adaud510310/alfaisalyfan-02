@@ -116,3 +116,10 @@
 	.hero{width:100%;min-width:0}
 }
 
+.activate-card{display:grid;gap:16px;max-width:520px;background:#fff;border:1px solid var(--line);padding:28px}
+.activate-card label{display:grid;gap:8px;font-size:13px;font-weight:600}
+.activate-card input{width:100%;border:1px solid var(--line);padding:14px 15px;font:700 18px/1 monospace;letter-spacing:2px;text-align:center;text-transform:uppercase;outline:0}
+.activate-card input:focus{border-color:var(--burgundy);box-shadow:0 0 0 3px #7a10281a}
+.activate-card .primary-button{justify-content:center}
+.activate-card .auth-status{margin:0}
+.activate-note{color:var(--muted);line-height:1.8}

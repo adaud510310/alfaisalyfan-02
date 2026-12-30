@@ -10,6 +10,10 @@ npm run dev
 
 ثم افتح الرابط الذي يعرضه Vite، غالبًا `http://localhost:5173`.
 
+صلاحية لوحة الإدارة تُمنح من Supabase فقط عبر `app_metadata.role = 'admin'`.
+
+ربط بطاقات العضوية بمتجر زد: راجع [docs/zid-setup.md](docs/zid-setup.md).
+
 ## ما تم تنفيذه
 
 ### الصفحة الرئيسية العامة
