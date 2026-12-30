@@ -13,3 +13,4 @@
 .loyalty-target{height:6px;margin-top:8px;background:var(--line);border-radius:999px;overflow:hidden}
 .loyalty-target span{display:block;height:100%;background:var(--gold)}
 @media(max-width:800px){.loyalty-admin-forms{grid-template-columns:1fr}}
+.cub-admin-name{display:block;color:var(--muted);font-size:12px;margin-top:3px}

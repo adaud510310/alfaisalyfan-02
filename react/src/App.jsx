@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ArrowLeft, BadgePercent, CircleDollarSign, House, KeyRound, LogOut, Menu, ShieldCheck, TicketCheck, Trophy, UserRound, WalletCards } from 'lucide-react';
 import { supabase } from './lib/supabase';
-import { CURRENT_SEASON, LOYALTY_MILESTONES, formatDate, getLoyaltyStatus, getMembershipForUser, getStoreLinks, getWalletVouchers, matchesLabel, redeemActivationCode, ticketsLabel } from './lib/membership';
+import { CURRENT_SEASON, LOYALTY_MILESTONES, formatDate, getLoyaltyStatus, getMemberships, getStoreLinks, getWalletVouchers, matchesLabel, redeemActivationCode, saveChildDetails, ticketsLabel } from './lib/membership';
 
 const navItems = [
   { id: 'home', label: 'الرئيسية', icon: House },
@@ -104,6 +104,7 @@ function App() {
   const [user, setUser] = useState(null);
   const [authReady, setAuthReady] = useState(!supabase);
   const [membership, setMembership] = useState(null);
+  const [cubs, setCubs] = useState([]);
   const [vouchers, setVouchers] = useState([]);
   const [loyalty, setLoyalty] = useState({ attended: [], rewards: [] });
   const [authIssue, setAuthIssue] = useState('');
@@ -161,6 +162,7 @@ function App() {
 
     const clearUserData = () => {
       setMembership(null);
+      setCubs([]);
       setVouchers([]);
       setLoyalty({ attended: [], rewards: [] });
     };
@@ -170,10 +172,11 @@ function App() {
       return undefined;
     }
 
-    Promise.all([getMembershipForUser(userId), getWalletVouchers(userId), getLoyaltyStatus(userId)])
-      .then(([membershipData, voucherData, loyaltyData]) => {
+    Promise.all([getMemberships(userId), getWalletVouchers(userId), getLoyaltyStatus(userId)])
+      .then(([membershipsData, voucherData, loyaltyData]) => {
         if (stale) return;
-        setMembership(membershipData);
+        setMembership(membershipsData.primary);
+        setCubs(membershipsData.cubs);
         setVouchers(voucherData ?? []);
         setLoyalty(loyaltyData);
       })
@@ -251,7 +254,7 @@ function App() {
         </header>
 
         {activeView === 'home' && <Home onMembership={() => navigate('membership')} onSelectTier={chooseTier} />}
-        {activeView === 'membership' && <Membership membership={membership} onSelectTier={chooseTier} isDemo={!supabase} />}
+        {activeView === 'membership' && <Membership membership={membership} cubs={cubs} onCubSaved={() => setDataVersion((version) => version + 1)} onSelectTier={chooseTier} isDemo={!supabase} />}
         {activeView === 'activate' && <ActivateCard onActivated={() => setDataVersion((version) => version + 1)} onGoToMembership={() => navigate('membership')} />}
         {activeView === 'loyalty' && <LoyaltyPage loyalty={loyalty} isDemo={!supabase} />}
         {activeView === 'wallet' && <Wallet vouchers={vouchers} isDemo={!supabase} />}
@@ -464,7 +467,7 @@ function AdminDashboard() {
     try {
       const [tiersResult, subscriptionsResult, vouchersResult] = await Promise.all([
         supabase.from('membership_tiers').select('*').order('price'),
-        supabase.from('subscriptions').select('id,user_id,status,starts_at,ends_at,tier_id,membership_tiers(name,price)').order('created_at', { ascending: false }),
+        supabase.from('subscriptions').select('id,user_id,status,starts_at,ends_at,tier_id,is_child,member_name,membership_tiers(name,price)').order('created_at', { ascending: false }),
         supabase.from('wallet_vouchers').select('*').order('created_at', { ascending: false }),
       ]);
 
@@ -510,7 +513,7 @@ function AdminDashboard() {
   };
 
   const metric = (label, value, icon) => <div className="admin-metric"><span>{icon}</span><small>{label}</small><strong>{value}</strong></div>;
-  return <div className="page-wrap admin-page"><div className="page-title"><span className="eyebrow">إدارة المنصة</span><h1>لوحة تحكم الإدارة</h1><p>إدارة الأعضاء والباقات والاشتراكات والقسائم من مكان واحد.</p></div>{loading && <p className="admin-status">جارٍ تحميل بيانات الإدارة...</p>}<div className="admin-metrics">{metric('الباقات', tiersData.length, <TicketCheck size={19} />)}{metric('الاشتراكات', subscriptions.length, <ShieldCheck size={19} />)}{metric('القسائم', vouchers.length, <WalletCards size={19} />)}{metric('قيمة الباقات', `${tiersData.reduce((sum, tier) => sum + Number(tier.price || 0), 0)} ر.س`, <CircleDollarSign size={19} />)}</div><div className="admin-tabs">{[['overview', 'نظرة عامة'], ['members', 'الأعضاء والاشتراكات'], ['tiers', 'الباقات والأسعار'], ['vouchers', 'إنشاء القسائم'], ['cards', 'بطاقات زد'], ['loyalty', 'ولاء العنابي']].map(([id, label]) => <button className={tab === id ? 'admin-tab active' : 'admin-tab'} onClick={() => setTab(id)} key={id}>{label}</button>)}</div>{status && <p className="admin-status">{status}</p>}{tab === 'overview' && <div className="admin-panel"><h2>ملخص المنصة</h2><p>استخدم التبويبات لإدارة بيانات العضوية. العمليات هنا تعتمد على صلاحيات Supabase وRLS.</p><div className="admin-quick-actions"><button onClick={() => setTab('tiers')}>إدارة الأسعار <ArrowLeft size={16} /></button><button onClick={() => setTab('vouchers')}>إنشاء قسيمة <ArrowLeft size={16} /></button></div></div>}{tab === 'members' && <div className="admin-panel"><h2>الأعضاء والاشتراكات</h2><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>المستخدم</th><th>الباقة</th><th>الحالة</th><th>الانتهاء</th></tr></thead><tbody>{subscriptions.map((subscription) => <tr key={subscription.id}><td dir="ltr">{subscription.user_id?.slice(0, 8) ?? 'غير معروف'}...</td><td>{subscription.membership_tiers?.name ?? `باقة #${subscription.tier_id}`}</td><td><span className="admin-chip">{subscription.status}</span></td><td>{formatDate(subscription.ends_at)}</td></tr>)}</tbody></table>{!subscriptions.length && <p className="admin-empty">لا توجد اشتراكات مسجلة.</p>}</div></div>}{tab === 'tiers' && <div className="admin-panel"><h2>الباقات والأسعار</h2><div className="admin-tier-list">{tiersData.map((tier) => <div className="admin-tier-row" key={tier.id}><strong>{tier.name}</strong><label>السعر<input type="number" value={tier.price} onChange={(event) => setTiersData(tiersData.map((item) => item.id === tier.id ? { ...item, price: event.target.value } : item))} /></label><label>الخصم %<input type="number" value={tier.discount_percent} onChange={(event) => setTiersData(tiersData.map((item) => item.id === tier.id ? { ...item, discount_percent: event.target.value } : item))} /></label><label>رقم المنتج في زد<input value={tier.zid_product_id ?? ''} onChange={(event) => setTiersData(tiersData.map((item) => item.id === tier.id ? { ...item, zid_product_id: event.target.value } : item))} dir="ltr" placeholder="123456" /></label><label>رابط المنتج<input type="url" value={tier.zid_product_url ?? ''} onChange={(event) => setTiersData(tiersData.map((item) => item.id === tier.id ? { ...item, zid_product_url: event.target.value } : item))} dir="ltr" placeholder="https://store.example.com/products/..." /></label><button className="outline-button" onClick={() => updateTier(tier)}>حفظ</button></div>)}</div></div>}{tab === 'vouchers' && <div className="admin-panel"><h2>إنشاء قسيمة لمستخدم</h2><form className="admin-voucher-form" onSubmit={createVoucher}><label>معرف المستخدم<input value={newVoucher.userId} onChange={(event) => setNewVoucher({ ...newVoucher, userId: event.target.value })} placeholder="UUID" required dir="ltr" /></label><label>رمز القسيمة<input value={newVoucher.code} onChange={(event) => setNewVoucher({ ...newVoucher, code: event.target.value })} placeholder="FAISALY-200" required dir="ltr" /></label><label>القيمة<input type="number" value={newVoucher.value} onChange={(event) => setNewVoucher({ ...newVoucher, value: event.target.value })} required /></label><label>تاريخ الانتهاء<input type="date" value={newVoucher.expiresAt} onChange={(event) => setNewVoucher({ ...newVoucher, expiresAt: event.target.value })} required /></label><button className="primary-button" type="submit">إنشاء القسيمة <ArrowLeft size={17} /></button></form></div>}{tab === 'loyalty' && <LoyaltyAdminPanel />}{tab === 'cards' && <ZidCardsPanel orders={zidOrders} codes={activationCodes} error={cardsError} onRefresh={loadAdminData} />}</div>;
+  return <div className="page-wrap admin-page"><div className="page-title"><span className="eyebrow">إدارة المنصة</span><h1>لوحة تحكم الإدارة</h1><p>إدارة الأعضاء والباقات والاشتراكات والقسائم من مكان واحد.</p></div>{loading && <p className="admin-status">جارٍ تحميل بيانات الإدارة...</p>}<div className="admin-metrics">{metric('الباقات', tiersData.length, <TicketCheck size={19} />)}{metric('الاشتراكات', subscriptions.length, <ShieldCheck size={19} />)}{metric('القسائم', vouchers.length, <WalletCards size={19} />)}{metric('قيمة الباقات', `${tiersData.reduce((sum, tier) => sum + Number(tier.price || 0), 0)} ر.س`, <CircleDollarSign size={19} />)}</div><div className="admin-tabs">{[['overview', 'نظرة عامة'], ['members', 'الأعضاء والاشتراكات'], ['tiers', 'الباقات والأسعار'], ['vouchers', 'إنشاء القسائم'], ['cards', 'بطاقات زد'], ['loyalty', 'ولاء العنابي']].map(([id, label]) => <button className={tab === id ? 'admin-tab active' : 'admin-tab'} onClick={() => setTab(id)} key={id}>{label}</button>)}</div>{status && <p className="admin-status">{status}</p>}{tab === 'overview' && <div className="admin-panel"><h2>ملخص المنصة</h2><p>استخدم التبويبات لإدارة بيانات العضوية. العمليات هنا تعتمد على صلاحيات Supabase وRLS.</p><div className="admin-quick-actions"><button onClick={() => setTab('tiers')}>إدارة الأسعار <ArrowLeft size={16} /></button><button onClick={() => setTab('vouchers')}>إنشاء قسيمة <ArrowLeft size={16} /></button></div></div>}{tab === 'members' && <div className="admin-panel"><h2>الأعضاء والاشتراكات</h2><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>المستخدم</th><th>الباقة</th><th>الحالة</th><th>الانتهاء</th></tr></thead><tbody>{subscriptions.map((subscription) => <tr key={subscription.id}><td dir="ltr">{subscription.user_id?.slice(0, 8) ?? 'غير معروف'}...</td><td>{subscription.membership_tiers?.name ?? `باقة #${subscription.tier_id}`}{subscription.is_child && <small className="cub-admin-name">{subscription.member_name ? `الشبل: ${subscription.member_name}` : 'اسم الشبل لم يُدخل بعد'}</small>}</td><td><span className="admin-chip">{subscription.status}</span></td><td>{formatDate(subscription.ends_at)}</td></tr>)}</tbody></table>{!subscriptions.length && <p className="admin-empty">لا توجد اشتراكات مسجلة.</p>}</div></div>}{tab === 'tiers' && <div className="admin-panel"><h2>الباقات والأسعار</h2><div className="admin-tier-list">{tiersData.map((tier) => <div className="admin-tier-row" key={tier.id}><strong>{tier.name}</strong><label>السعر<input type="number" value={tier.price} onChange={(event) => setTiersData(tiersData.map((item) => item.id === tier.id ? { ...item, price: event.target.value } : item))} /></label><label>الخصم %<input type="number" value={tier.discount_percent} onChange={(event) => setTiersData(tiersData.map((item) => item.id === tier.id ? { ...item, discount_percent: event.target.value } : item))} /></label><label>رقم المنتج في زد<input value={tier.zid_product_id ?? ''} onChange={(event) => setTiersData(tiersData.map((item) => item.id === tier.id ? { ...item, zid_product_id: event.target.value } : item))} dir="ltr" placeholder="123456" /></label><label>رابط المنتج<input type="url" value={tier.zid_product_url ?? ''} onChange={(event) => setTiersData(tiersData.map((item) => item.id === tier.id ? { ...item, zid_product_url: event.target.value } : item))} dir="ltr" placeholder="https://store.example.com/products/..." /></label><button className="outline-button" onClick={() => updateTier(tier)}>حفظ</button></div>)}</div></div>}{tab === 'vouchers' && <div className="admin-panel"><h2>إنشاء قسيمة لمستخدم</h2><form className="admin-voucher-form" onSubmit={createVoucher}><label>معرف المستخدم<input value={newVoucher.userId} onChange={(event) => setNewVoucher({ ...newVoucher, userId: event.target.value })} placeholder="UUID" required dir="ltr" /></label><label>رمز القسيمة<input value={newVoucher.code} onChange={(event) => setNewVoucher({ ...newVoucher, code: event.target.value })} placeholder="FAISALY-200" required dir="ltr" /></label><label>القيمة<input type="number" value={newVoucher.value} onChange={(event) => setNewVoucher({ ...newVoucher, value: event.target.value })} required /></label><label>تاريخ الانتهاء<input type="date" value={newVoucher.expiresAt} onChange={(event) => setNewVoucher({ ...newVoucher, expiresAt: event.target.value })} required /></label><button className="primary-button" type="submit">إنشاء القسيمة <ArrowLeft size={17} /></button></form></div>}{tab === 'loyalty' && <LoyaltyAdminPanel />}{tab === 'cards' && <ZidCardsPanel orders={zidOrders} codes={activationCodes} error={cardsError} onRefresh={loadAdminData} />}</div>;
 }
 
 const zidOrderStatusLabels = {
@@ -571,18 +574,71 @@ function Home({ onMembership, onSelectTier }) {
   </div>;
 }
 
-function Membership({ membership, onSelectTier, isDemo }) {
+function Membership({ membership, cubs = [], onCubSaved, onSelectTier, isDemo }) {
   const currentTier = membership?.membership_tiers;
   const hasActiveMembership = Boolean(membership);
   const tierName = currentTier?.name ?? (isDemo ? 'العنابي' : null);
   const expiry = formatDate(membership?.ends_at ?? (isDemo ? '2027-05-15' : null));
   const showBanner = hasActiveMembership || isDemo;
+  const pendingNames = cubs.filter((cub) => !cub.member_name).length;
 
-  return <div className="page-wrap"><div className="page-title"><span className="eyebrow">العضوية</span><h1>عضويتك مع الفيصلي</h1><p>اختر المستوى الذي يناسب شغفك، واستمتع بمزايا أكثر.</p></div>{showBanner ? <div className="membership-banner"><span>الباقة الحالية</span><h2>{tierName}</h2><p>تنتهي في {expiry}</p><button className="primary-button" onClick={() => onSelectTier(tiers.find((tier) => tier.name === tierName) ?? tiers[1])}>إدارة العضوية <ArrowLeft size={18} /></button></div> : <div className="membership-banner"><span>لا توجد عضوية نشطة</span><h2>لم تشترك بعد في أي باقة</h2><p>اختر إحدى الباقات أدناه لتفعيل عضويتك.</p></div>}<div className="tier-grid">{tiers.map((tier) => <TierCard tier={tier} key={tier.slug}><button className={tier.featured ? 'primary-button' : 'outline-button'} onClick={() => onSelectTier(tier)}>{tier.name === tierName ? 'باقتك الحالية' : 'اختيار الباقة'}</button></TierCard>)}</div></div>;
+  return <div className="page-wrap">
+    <div className="page-title"><span className="eyebrow">العضوية</span><h1>عضويتك مع الفيصلي</h1><p>اختر المستوى الذي يناسب شغفك، واستمتع بمزايا أكثر.</p></div>
+    {showBanner ? <div className="membership-banner"><span>الباقة الحالية</span><h2>{tierName}</h2><p>تنتهي في {expiry}</p><button className="primary-button" onClick={() => onSelectTier(tiers.find((tier) => tier.name === tierName) ?? tiers[1])}>إدارة العضوية <ArrowLeft size={18} /></button></div>
+      : <div className="membership-banner"><span>لا توجد عضوية نشطة</span><h2>{cubs.length ? 'لا توجد عضوية باسمك' : 'لم تشترك بعد في أي باقة'}</h2><p>اختر إحدى الباقات أدناه لتفعيل عضويتك.</p></div>}
+
+    {cubs.length > 0 && <section className="cubs-section">
+      <div className="section-heading"><div><span className="eyebrow">عضويات الأطفال</span><h2>أشبال العنابي</h2></div>{pendingNames > 0 && <span className="cubs-pending">{pendingNames === 1 ? 'بطاقة تحتاج اسم الشبل' : `${pendingNames} بطاقات تحتاج اسم الشبل`}</span>}</div>
+      <div className="cubs-grid">{cubs.map((cub) => <CubCard cub={cub} key={cub.id} onSaved={onCubSaved} />)}</div>
+    </section>}
+
+    <div className="tier-grid">{tiers.map((tier) => <TierCard tier={tier} key={tier.slug}><button className={tier.featured ? 'primary-button' : 'outline-button'} onClick={() => onSelectTier(tier)}>{tier.name === tierName ? 'باقتك الحالية' : tier.slug === 'cub' && cubs.length ? 'إضافة شبل آخر' : 'اختيار الباقة'}</button></TierCard>)}</div>
+  </div>;
+}
+
+function CubCard({ cub, onSaved }) {
+  const [name, setName] = useState('');
+  const [birthdate, setBirthdate] = useState('');
+  const [status, setStatus] = useState({ type: '', message: '' });
+  const [saving, setSaving] = useState(false);
+  const today = new Date().toISOString().slice(0, 10);
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setSaving(true);
+    setStatus({ type: '', message: '' });
+    try {
+      await saveChildDetails(cub.id, name, birthdate);
+      onSaved?.();
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (cub.member_name) {
+    return <article className="cub-card">
+      <span className="cub-card-label">شبل العنابي</span>
+      <h3>{cub.member_name}</h3>
+      <p>تاريخ الميلاد: {formatDate(cub.member_birthdate)}</p>
+      <p>تنتهي في {formatDate(cub.ends_at)}</p>
+    </article>;
+  }
+
+  return <form className="cub-card cub-card-form" onSubmit={submit}>
+    <span className="cub-card-label">شبل العنابي · بانتظار بيانات الطفل</span>
+    <p>أدخل اسم الطفل كما سيظهر على بطاقة العضوية. لا يمكن تغييره لاحقًا إلا عبر النادي.</p>
+    <label>اسم الشبل الكامل<input value={name} onChange={(event) => setName(event.target.value)} minLength={3} maxLength={60} required /></label>
+    <label>تاريخ الميلاد<input type="date" value={birthdate} max={today} onChange={(event) => setBirthdate(event.target.value)} required /></label>
+    <button className="primary-button" type="submit" disabled={saving}>{saving ? 'جارٍ الحفظ...' : 'حفظ بيانات الشبل'}</button>
+    {status.message && <p className={`auth-status ${status.type}`}>{status.message}</p>}
+    <small>تنتهي في {formatDate(cub.ends_at)}</small>
+  </form>;
 }
 
 function TierModal({ tier, storeUrl, userEmail, onClose, onContinue, paymentMessage }) {
-  return <div className="tier-modal-backdrop" role="presentation" onClick={(event) => event.target === event.currentTarget && onClose()}><section className="tier-modal" role="dialog" aria-modal="true" aria-labelledby="tier-modal-title"><button className="tier-modal-close" onClick={onClose} aria-label="إغلاق">×</button><span className="eyebrow">تأكيد الباقة</span><h2 id="tier-modal-title">{tier.name}</h2><p>{tier.label} · موسم {CURRENT_SEASON}</p><div className="tier-modal-details"><div><span>السعر</span><strong>{tier.price} ر.س</strong></div><div><span>خصم المتجر</span><strong>{tier.discount}</strong></div><div><span>المزايا</span><strong>{tier.benefits.length}</strong></div></div><ul className="tier-modal-benefits">{tier.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul>{paymentMessage ? <p className="payment-message">{paymentMessage}</p> : <button className="primary-button modal-continue" onClick={onContinue}>{storeUrl ? 'الشراء من المتجر' : 'متابعة'} <ArrowLeft size={18} /></button>}{storeUrl ? <small className="modal-note">{userEmail ? <>استخدم في المتجر نفس البريد <b dir="ltr">{userEmail}</b> ليتم تفعيل العضوية تلقائيًا.</> : 'استخدم في المتجر نفس البريد المسجّل في حسابك ليتم تفعيل العضوية تلقائيًا.'}</small> : <small className="modal-note">الشراء عبر المتجر سيتوفر قريبًا.</small>}</section></div>;
+  return <div className="tier-modal-backdrop" role="presentation" onClick={(event) => event.target === event.currentTarget && onClose()}><section className="tier-modal" role="dialog" aria-modal="true" aria-labelledby="tier-modal-title"><button className="tier-modal-close" onClick={onClose} aria-label="إغلاق">×</button><span className="eyebrow">تأكيد الباقة</span><h2 id="tier-modal-title">{tier.name}</h2><p>{tier.label} · لمدة 12 شهرًا من تاريخ التفعيل</p><div className="tier-modal-details"><div><span>السعر</span><strong>{tier.price} ر.س</strong></div><div><span>خصم المتجر</span><strong>{tier.discount}</strong></div><div><span>المزايا</span><strong>{tier.benefits.length}</strong></div></div><ul className="tier-modal-benefits">{tier.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}</ul>{paymentMessage ? <p className="payment-message">{paymentMessage}</p> : <button className="primary-button modal-continue" onClick={onContinue}>{storeUrl ? 'الشراء من المتجر' : 'متابعة'} <ArrowLeft size={18} /></button>}{storeUrl ? <small className="modal-note">{userEmail ? <>استخدم في المتجر نفس البريد <b dir="ltr">{userEmail}</b> ليتم تفعيل العضوية تلقائيًا.</> : 'استخدم في المتجر نفس البريد المسجّل في حسابك ليتم تفعيل العضوية تلقائيًا.'}</small> : <small className="modal-note">الشراء عبر المتجر سيتوفر قريبًا.</small>}</section></div>;
 }
 
 function ActivateCard({ onActivated, onGoToMembership }) {
@@ -600,7 +656,7 @@ function ActivateCard({ onActivated, onGoToMembership }) {
     setStatus({ type: '', message: '' });
     try {
       const result = await redeemActivationCode(code);
-      setStatus({ type: 'success', message: `تم تفعيل عضوية «${result.tier}» بنجاح.` });
+      setStatus({ type: 'success', message: result.is_child ? `تم تفعيل عضوية «${result.tier}». أكمل اسم الشبل وتاريخ ميلاده من صفحة «عضويتي» ليظهر على البطاقة.` : `تم تفعيل عضوية «${result.tier}» بنجاح.` });
       setCode('');
       onActivated();
     } catch (error) {

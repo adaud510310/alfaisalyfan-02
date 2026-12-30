@@ -4,8 +4,8 @@ function requireSupabase() {
   if (!supabase) throw new Error('Supabase is not configured');
 }
 
-// العضوية السارية فقط: الحالة active وتاريخ الانتهاء لم يمر.
-export async function getMembershipForUser(userId) {
+// العضويات السارية: عضوية صاحب الحساب (primary) وعضويات الأشبال المرتبطة به (cubs).
+export async function getMemberships(userId) {
   requireSupabase();
 
   const { data, error } = await supabase
@@ -14,12 +14,31 @@ export async function getMembershipForUser(userId) {
     .eq('user_id', userId)
     .eq('status', 'active')
     .gt('ends_at', new Date().toISOString())
-    .order('ends_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .order('ends_at', { ascending: false });
 
   if (error) throw error;
-  return data;
+  const rows = data ?? [];
+  return { primary: rows.find((row) => !row.is_child) ?? null, cubs: rows.filter((row) => row.is_child) };
+}
+
+const childDetailsErrors = {
+  invalid_name: 'اكتب الاسم الكامل للشبل (3 أحرف على الأقل).',
+  invalid_birthdate: 'تاريخ الميلاد غير صحيح. عضوية الشبل لمن هم دون 18 عامًا.',
+  already_set: 'تم حفظ اسم الشبل مسبقًا. لتعديله تواصل مع النادي.',
+  not_found: 'لم يتم العثور على عضوية الشبل.',
+  not_authenticated: 'سجّل الدخول أولًا.',
+};
+
+export async function saveChildDetails(subscriptionId, name, birthdate) {
+  requireSupabase();
+
+  const { data, error } = await supabase.rpc('set_child_member_details', {
+    p_subscription_id: subscriptionId,
+    p_name: name,
+    p_birthdate: birthdate,
+  });
+  if (error) throw error;
+  if (!data?.ok) throw new Error(childDetailsErrors[data?.error] ?? 'تعذر حفظ بيانات الشبل.');
 }
 
 export async function getWalletVouchers(userId) {

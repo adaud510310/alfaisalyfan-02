@@ -163,3 +163,17 @@
 .loyalty-history li{display:grid;grid-template-columns:1.4fr 1fr auto;gap:12px;align-items:center;padding:14px 18px;background:#fff}
 .loyalty-history li span,.loyalty-history li small{color:var(--muted);font-size:13px}
 @media(max-width:700px){.loyalty-milestones{grid-template-columns:1fr}.loyalty-history li{grid-template-columns:1fr}.loyalty-progress{padding:24px 18px}}
+.cubs-section{margin:10px 0 30px}
+.cubs-section .section-heading{padding:30px 0 18px}
+.cubs-pending{background:#fbf1dc;color:#8a5a00;padding:6px 12px;font-size:13px;font-weight:700}
+.cubs-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.cub-card{display:grid;gap:8px;align-content:start;padding:24px;background:#fff;border:1px solid var(--line);border-top:4px solid var(--gold)}
+.cub-card h3{font:600 22px 'Readex Pro';margin:4px 0}
+.cub-card p{margin:0;color:var(--muted);line-height:1.8;font-size:14px}
+.cub-card-label{color:var(--gold);font-size:12px;font-weight:700}
+.cub-card-form label{display:grid;gap:7px;font-size:13px;font-weight:600}
+.cub-card-form input{width:100%;border:1px solid var(--line);padding:11px 12px;font:inherit;color:var(--ink);outline:0}
+.cub-card-form input:focus{border-color:var(--burgundy)}
+.cub-card-form .primary-button{justify-content:center;margin-top:6px}
+.cub-card-form .auth-status{margin:0}
+.cub-card-form small{color:var(--muted)}
